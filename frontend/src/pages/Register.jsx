@@ -35,10 +35,22 @@ function Register() {
     event.preventDefault();
 
     setError("");
+
+    const normalizedEmail = form.email.trim().toLowerCase();
+    if (!/^[a-zA-Z0-9._%+-]+@thapar\.edu$/.test(normalizedEmail)) {
+      setError("Registration is restricted to official Thapar email addresses (@thapar.edu)");
+      return;
+    }
+
     setLoading(true);
 
     try {
-      await api.post("/auth/register", form);
+      await api.post("/auth/register", {
+        ...form,
+        email: normalizedEmail,
+        full_name: form.full_name.trim(),
+        username: form.username.trim(),
+      });
 
       navigate("/login");
     } catch (err) {
@@ -180,9 +192,14 @@ function Register() {
               </div>
 
               <div>
-                <label className="mb-2 block text-sm font-semibold text-slate-700">
-                  Email
-                </label>
+                <div className="mb-2 flex items-center justify-between">
+                  <label className="block text-sm font-semibold text-slate-700">
+                    Institutional Email
+                  </label>
+                  <span className="text-[11px] font-medium text-slate-400">
+                    @thapar.edu required
+                  </span>
+                </div>
 
                 <div className="relative">
                   <Mail
@@ -196,7 +213,7 @@ function Register() {
                     onChange={(e) =>
                       updateField("email", e.target.value)
                     }
-                    placeholder="you@example.com"
+                    placeholder="student@thapar.edu"
                     required
                     className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-4 text-sm outline-none transition placeholder:text-slate-400 focus:border-slate-400 focus:ring-4 focus:ring-slate-100"
                   />

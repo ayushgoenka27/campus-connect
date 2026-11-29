@@ -35,6 +35,19 @@ function Login() {
       }
 
       await login(token);
+
+      try {
+        const me = await api.get("/users/me", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (me.data?.role === "admin" || me.data?.role === "administrator") {
+          navigate("/admin");
+          return;
+        }
+      } catch {
+        // Fallback to student dashboard
+      }
+
       navigate("/");
     } catch (err) {
       const message =
@@ -117,9 +130,9 @@ function Login() {
             </div>
 
             <div className="mb-8">
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-slate-400">
-                Welcome back
-              </p>
+              <div className="inline-block rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700 uppercase tracking-wider mb-2">
+                Student Portal
+              </div>
 
               <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-950">
                 Sign in to your account
@@ -127,7 +140,7 @@ function Login() {
 
               <p className="mt-2 text-sm leading-6 text-slate-500">
                 Continue where you left off and stay connected with your
-                campus.
+                campus community.
               </p>
             </div>
 
@@ -238,6 +251,23 @@ function Login() {
                 Create one
               </Link>
             </p>
+
+            <div className="mt-8 border-t border-slate-100 pt-6 text-center space-y-2.5">
+              <p className="text-xs text-slate-500">
+                Institutional Administrator?{" "}
+                <Link
+                  to="/admin/login"
+                  className="font-semibold text-purple-600 hover:text-purple-700"
+                >
+                  Go to Admin Portal →
+                </Link>
+              </p>
+              <p>
+                <Link to="/welcome" className="text-xs text-slate-400 hover:text-slate-600">
+                  ← Back to Portal Selection
+                </Link>
+              </p>
+            </div>
           </div>
         </div>
       </div>

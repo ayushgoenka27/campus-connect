@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     rate_limit_default_per_minute: int = 60
 
     trusted_proxies: Union[List[str], str] = ["127.0.0.1", "::1"]
-    allowed_email_domains: Union[List[str], str] = []
+    allowed_email_domains: Union[List[str], str] = ["thapar.edu"]
 
     model_config = SettingsConfigDict(
         env_file=(".env", "backend/.env"),

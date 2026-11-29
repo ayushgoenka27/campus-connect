@@ -70,7 +70,7 @@ export default function AppLayout() {
 
   const handleLogout = () => {
     logout();
-    navigate("/login", { replace: true });
+    navigate("/welcome", { replace: true });
   };
 
   const navLinkClass = ({ isActive }) =>

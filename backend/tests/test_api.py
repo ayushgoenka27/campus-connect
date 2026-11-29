@@ -12,11 +12,20 @@ def test_root_and_health(client):
 
 
 def test_registration_and_login_flow(client):
-    # 1. Register a new user
+    # 1. Non-Thapar domain registration should fail
+    bad_domain_res = client.post("/api/v1/auth/register", json={
+        "full_name": "External User",
+        "username": "ext_user",
+        "email": "user@gmail.com",
+        "password": "Password123!",
+    })
+    assert bad_domain_res.status_code == 422 or bad_domain_res.status_code == 400
+
+    # 2. Register a new user with official Thapar email
     register_payload = {
         "full_name": "Alice Johnson",
         "username": "alice_j",
-        "email": "alice@university.edu",
+        "email": "alice@thapar.edu",
         "password": "Password123!",
     }
     res = client.post("/api/v1/auth/register", json=register_payload)
@@ -25,29 +34,29 @@ def test_registration_and_login_flow(client):
     user_id = res.json()["user_id"]
     assert isinstance(user_id, int)
 
-    # 2. Duplicate registration should fail with 409
+    # 3. Duplicate registration should fail with 409
     res_dup = client.post("/api/v1/auth/register", json=register_payload)
     assert res_dup.status_code == 409
 
-    # 3. Login with incorrect password should fail with 401
+    # 4. Login with incorrect password should fail with 401
     bad_login = client.post(
         "/api/v1/auth/login",
-        json={"email": "alice@university.edu", "password": "WrongPassword!"},
+        json={"email": "alice@thapar.edu", "password": "WrongPassword!"},
     )
     assert bad_login.status_code == 401
     assert "Invalid email or password" in bad_login.json()["detail"]
 
-    # 4. Login with non-existent email should fail with 401
+    # 5. Login with non-existent email should fail with 401
     no_user_login = client.post(
         "/api/v1/auth/login",
-        json={"email": "nobody@university.edu", "password": "Password123!"},
+        json={"email": "nobody@thapar.edu", "password": "Password123!"},
     )
     assert no_user_login.status_code == 401
 
-    # 5. Login with valid credentials returns JWT token
+    # 6. Login with valid credentials returns JWT token
     login_res = client.post(
         "/api/v1/auth/login",
-        json={"email": "alice@university.edu", "password": "Password123!"},
+        json={"email": "alice@thapar.edu", "password": "Password123!"},
     )
     assert login_res.status_code == 200
     token_data = login_res.json()
@@ -59,7 +68,7 @@ def test_registration_and_login_flow(client):
     auth_headers = {"Authorization": f"Bearer {token}"}
     me_res = client.get("/api/v1/auth/me", headers=auth_headers)
     assert me_res.status_code == 200
-    assert me_res.json()["email"] == "alice@university.edu"
+    assert me_res.json()["email"] == "alice@thapar.edu"
     assert me_res.json()["username"] == "alice_j"
 
     # 7. Access without token should be 403 (HTTPBearer default)
@@ -80,13 +89,13 @@ def test_user_profile_operations(client):
         json={
             "full_name": "Bob Smith",
             "username": "bob_smith",
-            "email": "bob@university.edu",
+            "email": "bob@thapar.edu",
             "password": "Password123!",
         },
     )
     login_res = client.post(
         "/api/v1/auth/login",
-        json={"email": "bob@university.edu", "password": "Password123!"},
+        json={"email": "bob@thapar.edu", "password": "Password123!"},
     )
     token = login_res.json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
@@ -154,13 +163,13 @@ def test_connection_status_in_user_listings(client):
         json={
             "full_name": "Eva Green",
             "username": "eva_g",
-            "email": "eva@university.edu",
+            "email": "eva@thapar.edu",
             "password": "Password123!",
         },
     )
     res_a = client.post(
         "/api/v1/auth/login",
-        json={"email": "eva@university.edu", "password": "Password123!"},
+        json={"email": "eva@thapar.edu", "password": "Password123!"},
     )
     token_a = res_a.json()["access_token"]
     headers_a = {"Authorization": f"Bearer {token_a}"}
@@ -172,13 +181,13 @@ def test_connection_status_in_user_listings(client):
         json={
             "full_name": "Frank Miller",
             "username": "frank_m",
-            "email": "frank@university.edu",
+            "email": "frank@thapar.edu",
             "password": "Password123!",
         },
     )
     res_b = client.post(
         "/api/v1/auth/login",
-        json={"email": "frank@university.edu", "password": "Password123!"},
+        json={"email": "frank@thapar.edu", "password": "Password123!"},
     )
     token_b = res_b.json()["access_token"]
     headers_b = {"Authorization": f"Bearer {token_b}"}
@@ -226,13 +235,13 @@ def test_connection_management_lifecycle(client):
         json={
             "full_name": "Charlie Brown",
             "username": "charlie_b",
-            "email": "charlie@university.edu",
+            "email": "charlie@thapar.edu",
             "password": "Password123!",
         },
     )
     res1 = client.post(
         "/api/v1/auth/login",
-        json={"email": "charlie@university.edu", "password": "Password123!"},
+        json={"email": "charlie@thapar.edu", "password": "Password123!"},
     )
     token1 = res1.json()["access_token"]
     headers1 = {"Authorization": f"Bearer {token1}"}
@@ -245,13 +254,13 @@ def test_connection_management_lifecycle(client):
         json={
             "full_name": "Diana Prince",
             "username": "diana_p",
-            "email": "diana@university.edu",
+            "email": "diana@thapar.edu",
             "password": "Password123!",
         },
     )
     res2 = client.post(
         "/api/v1/auth/login",
-        json={"email": "diana@university.edu", "password": "Password123!"},
+        json={"email": "diana@thapar.edu", "password": "Password123!"},
     )
     token2 = res2.json()["access_token"]
     headers2 = {"Authorization": f"Bearer {token2}"}
@@ -331,13 +340,13 @@ def test_reject_and_cancel_connection_request(client):
         json={
             "full_name": "Grace Hopper",
             "username": "grace_h",
-            "email": "grace@university.edu",
+            "email": "grace@thapar.edu",
             "password": "Password123!",
         },
     )
     res_g = client.post(
         "/api/v1/auth/login",
-        json={"email": "grace@university.edu", "password": "Password123!"},
+        json={"email": "grace@thapar.edu", "password": "Password123!"},
     )
     headers_g = {"Authorization": f"Bearer {res_g.json()['access_token']}"}
     grace = client.get("/api/v1/users/me", headers=headers_g).json()
@@ -348,13 +357,13 @@ def test_reject_and_cancel_connection_request(client):
         json={
             "full_name": "Alan Turing",
             "username": "alan_t",
-            "email": "alan@university.edu",
+            "email": "alan@thapar.edu",
             "password": "Password123!",
         },
     )
     res_a = client.post(
         "/api/v1/auth/login",
-        json={"email": "alan@university.edu", "password": "Password123!"},
+        json={"email": "alan@thapar.edu", "password": "Password123!"},
     )
     headers_a = {"Authorization": f"Bearer {res_a.json()['access_token']}"}
     alan = client.get("/api/v1/users/me", headers=headers_a).json()
@@ -427,7 +436,7 @@ def test_concurrent_duplicate_connection_integrity_error(client, db_session, mon
         json={
             "full_name": "Race One",
             "username": "race_one",
-            "email": "race1@university.edu",
+            "email": "race1@thapar.edu",
             "password": "Password123!",
         },
     )
@@ -436,17 +445,17 @@ def test_concurrent_duplicate_connection_integrity_error(client, db_session, mon
         json={
             "full_name": "Race Two",
             "username": "race_two",
-            "email": "race2@university.edu",
+            "email": "race2@thapar.edu",
             "password": "Password123!",
         },
     )
     token1 = client.post(
         "/api/v1/auth/login",
-        json={"email": "race1@university.edu", "password": "Password123!"},
+        json={"email": "race1@thapar.edu", "password": "Password123!"},
     ).json()["access_token"]
     token2 = client.post(
         "/api/v1/auth/login",
-        json={"email": "race2@university.edu", "password": "Password123!"},
+        json={"email": "race2@thapar.edu", "password": "Password123!"},
     ).json()["access_token"]
     u2_id = client.get("/api/v1/users/me", headers={"Authorization": f"Bearer {token2}"}).json()["id"]
 
@@ -485,7 +494,7 @@ def test_opposite_direction_db_unique_index_blocks_concurrent_race(client, db_se
         json={
             "full_name": "Sym One",
             "username": "sym_one",
-            "email": "sym1@university.edu",
+            "email": "sym1@thapar.edu",
             "password": "Password123!",
         },
     )
@@ -494,17 +503,17 @@ def test_opposite_direction_db_unique_index_blocks_concurrent_race(client, db_se
         json={
             "full_name": "Sym Two",
             "username": "sym_two",
-            "email": "sym2@university.edu",
+            "email": "sym2@thapar.edu",
             "password": "Password123!",
         },
     )
     token1 = client.post(
         "/api/v1/auth/login",
-        json={"email": "sym1@university.edu", "password": "Password123!"},
+        json={"email": "sym1@thapar.edu", "password": "Password123!"},
     ).json()["access_token"]
     token2 = client.post(
         "/api/v1/auth/login",
-        json={"email": "sym2@university.edu", "password": "Password123!"},
+        json={"email": "sym2@thapar.edu", "password": "Password123!"},
     ).json()["access_token"]
     u1_id = client.get("/api/v1/users/me", headers={"Authorization": f"Bearer {token1}"}).json()["id"]
     u2_id = client.get("/api/v1/users/me", headers={"Authorization": f"Bearer {token2}"}).json()["id"]

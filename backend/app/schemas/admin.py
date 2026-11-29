@@ -88,3 +88,22 @@ class AdminStats(BaseModel):
     total_announcements: int
     pending_reports: int
 
+
+class ModerationLogResponse(BaseModel):
+    id: int
+    admin_id: Optional[int] = None
+    admin_name: Optional[str] = None
+    admin_username: Optional[str] = None
+    action: str
+    target_type: str
+    target_id: int
+    notes: Optional[str] = None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class ModerationLogList(BaseModel):
+    total: int
+    items: list[ModerationLogResponse]
+

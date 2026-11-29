@@ -27,6 +27,7 @@ VALID_LOG_ACTIONS = frozenset({
     "delete_announcement",
     "publish_announcement",
     "unpublish_announcement",
+    "cli_provision_admin",
 })
 
 

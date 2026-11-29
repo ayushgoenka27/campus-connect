@@ -39,20 +39,21 @@ def register(
     data: RegisterRequest,
     db: Session = Depends(get_db),
 ):
-    # Optional institutional email domain check (FR-AUTH-1)
-    if settings.allowed_email_domains:
-        domain = data.email.split("@")[-1].lower()
-        allowed = [d.lower() for d in settings.allowed_email_domains]
-        if domain not in allowed:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Registration restricted to institutional domains: {', '.join(settings.allowed_email_domains)}",
-            )
+    # Authoritative institutional email domain check (FR-AUTH-1)
+    norm_email = data.email.strip().lower()
+    domain = norm_email.split("@")[-1]
+    allowed = [d.lower() for d in settings.allowed_email_domains] if settings.allowed_email_domains else ["thapar.edu"]
+    if domain not in allowed:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Registration restricted to institutional domains: {', '.join(allowed)}",
+        )
 
+    norm_username = data.username.strip()
     existing_user = db.scalar(
         select(User).where(
-            (User.email == data.email)
-            | (User.username == data.username)
+            (User.email == norm_email)
+            | (User.username == norm_username)
         )
     )
 
@@ -63,10 +64,11 @@ def register(
         )
 
     user = User(
-        full_name=data.full_name,
-        username=data.username,
-        email=data.email,
+        full_name=data.full_name.strip(),
+        username=norm_username,
+        email=norm_email,
         password_hash=hash_password(data.password),
+        role="student",
     )
 
     db.add(user)

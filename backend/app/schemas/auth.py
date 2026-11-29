@@ -1,5 +1,6 @@
+import re
 from typing import Optional
-from pydantic import BaseModel, EmailStr, Field, model_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
 
 class RegisterRequest(BaseModel):
@@ -11,8 +12,18 @@ class RegisterRequest(BaseModel):
         pattern=r"^[a-zA-Z0-9_.-]+$",
         description="Unique username containing letters, numbers, underscores, dots or hyphens",
     )
-    email: EmailStr = Field(..., description="Valid institutional or personal email address")
+    email: EmailStr = Field(..., description="Valid institutional Thapar email address (@thapar.edu)")
     password: str = Field(..., min_length=8, max_length=128, description="Password with minimum 8 characters")
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_and_validate_email(cls, v: str) -> str:
+        if isinstance(v, str):
+            v = v.strip().lower()
+            pattern = r"^[a-zA-Z0-9._%+-]+@thapar\.edu$"
+            if not re.match(pattern, v):
+                raise ValueError("Registration is restricted to official Thapar email addresses (@thapar.edu)")
+        return v
 
 
 class RegisterResponse(BaseModel):
@@ -23,6 +34,13 @@ class RegisterResponse(BaseModel):
 class LoginRequest(BaseModel):
     email: EmailStr = Field(..., description="Registered email address")
     password: str = Field(..., min_length=1, description="Account password")
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_email(cls, v: str) -> str:
+        if isinstance(v, str):
+            return v.strip().lower()
+        return v
 
 
 class TokenResponse(BaseModel):

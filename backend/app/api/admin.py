@@ -30,6 +30,7 @@ from app.schemas.admin import (
     AdminStats,
     AdminUserList,
     AdminUserResponse,
+    ModerationLogList,
     ModerationRequest,
     ReportListResponse,
     ReportResponse,
@@ -319,4 +320,47 @@ async def moderate_report(
         )
 
     return _serialize_report(report)
+
+
+# ---------------------------------------------------------------------------
+# GET /admin/logs — audit trail of administrative moderation actions (FR-ADM-4)
+# ---------------------------------------------------------------------------
+@router.get("/logs", response_model=ModerationLogList)
+def list_moderation_logs(
+    action: Optional[str] = Query(None),
+    target_type: Optional[str] = Query(None),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=100),
+    current_admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    q = select(ModerationLog)
+    if action:
+        q = q.where(ModerationLog.action == action)
+    if target_type:
+        q = q.where(ModerationLog.target_type == target_type)
+
+    total = db.scalar(select(func.count()).select_from(q.subquery())) or 0
+    logs = db.scalars(
+        q.order_by(ModerationLog.created_at.desc()).offset(skip).limit(limit)
+    ).all()
+
+    items = []
+    for l in logs:
+        admin_name = l.admin.full_name if l.admin else None
+        admin_username = l.admin.username if l.admin else None
+        items.append({
+            "id": l.id,
+            "admin_id": l.admin_id,
+            "admin_name": admin_name,
+            "admin_username": admin_username,
+            "action": l.action,
+            "target_type": l.target_type,
+            "target_id": l.target_id,
+            "notes": l.notes,
+            "created_at": l.created_at,
+        })
+
+    return {"total": total, "items": items}
+
 
