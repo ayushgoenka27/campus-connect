@@ -11,6 +11,7 @@ from app.db.dependencies import get_db
 from app.models.comment import Comment
 from app.models.like import Like
 from app.models.post import Post
+from app.models.report import Report
 from app.models.user import User
 from app.schemas.post import (
     CommentListResponse,
@@ -76,6 +77,16 @@ def _build_post_responses(
         ).all()
     )
 
+    reported_post_ids = set(
+        db.scalars(
+            select(Report.target_id).where(
+                Report.reporter_id == current_user_id,
+                Report.target_type == "post",
+                Report.target_id.in_(post_ids),
+            )
+        ).all()
+    )
+
     return [
         PostResponse(
             id=post.id,
@@ -85,6 +96,7 @@ def _build_post_responses(
             like_count=like_counts.get(post.id, 0),
             comment_count=comment_counts.get(post.id, 0),
             is_liked=post.id in liked_post_ids,
+            is_reported=post.id in reported_post_ids,
             created_at=post.created_at,
             updated_at=post.updated_at,
         )
@@ -146,8 +158,8 @@ def list_posts(
 ) -> PostListResponse:
     search_term = search.strip() if search else None
 
-    count_stmt = select(func.count()).select_from(Post)
-    posts_stmt = select(Post).options(joinedload(Post.author))
+    count_stmt = select(func.count()).select_from(Post).where(Post.is_hidden.is_(False))
+    posts_stmt = select(Post).options(joinedload(Post.author)).where(Post.is_hidden.is_(False))
 
     if search_term:
         pattern = f"%{search_term}%"
@@ -228,7 +240,7 @@ def update_post(
 
 @router.delete(
     "/{post_id}",
-    summary="Delete your own post",
+    summary="Delete your own post (or any post if admin)",
 )
 def delete_post(
     post_id: int,
@@ -236,7 +248,7 @@ def delete_post(
     db: Session = Depends(get_db),
 ) -> dict:
     post = _get_post_or_404(post_id, db)
-    if post.author_id != current_user.id:
+    if post.author_id != current_user.id and current_user.role != "admin":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You can only delete your own posts",

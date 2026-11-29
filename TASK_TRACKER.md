@@ -160,6 +160,24 @@ Legend: ⬜ Not Started | 🔄 In Progress | 🚧 Blocked | ✅ Implemented | �
 
 ---
 
+## POST-PHASE 7 — Portal Separation & Email OTP Verification
+
+| ID | Task | Status | Notes |
+|----|------|--------|-------|
+| ENH-01 | Separate Student & Admin Portals | ✔️ Completed | Dual portal landing page (`/welcome`), dedicated `/login`, `/register`, `/admin/login`, role guards |
+| ENH-02 | Institutional Domain Restriction (@thapar.edu) | ✔️ Completed | Backend authoritative validation + frontend feedback; existing accounts preserved |
+| ENH-03 | Administrator Provisioning CLI | ✔️ Completed | `python -m app.cli create-admin` with secure getpass & Argon2id; prevents silent elevation |
+| ENH-04 | Admin Console UI Expansion | ✔️ Completed | Expanded to 5 management tabs: User Directory, Moderation Queue, Announcements, Resources, Audit Trail |
+| ENH-05 | Email OTP Database Migration | ✔️ Completed | Alembic revision `fe099244ff1a`: added `users.email_verified` (backfilled `true`) & `email_verification_otps` table |
+| ENH-06 | Cryptographic OTP Generation & HMAC-SHA256 Hashing | ✔️ Completed | `app.core.otp`: 6-digit numeric OTP, HMAC-SHA256 with dedicated `EMAIL_OTP_SECRET`, constant-time comparison |
+| ENH-07 | Transactional Email Service & Dev Console Simulation | ✔️ Completed | `app.services.email_service`: HTML/text multipart templates, SMTP TLS, dev terminal output when `SMTP_HOST` empty |
+| ENH-08 | Registration Protection for Unverified Retries | ✔️ Completed | Refinement 1: 409 Conflict rejects overwrite of credentials or profile details on pending accounts |
+| ENH-09 | OTP Abuse Prevention (Cooldown & Hourly Throttling) | ✔️ Completed | Refinement 2: 60s resend cooldown, rolling hourly limit (max 5/hr), max 5 attempts per OTP |
+| ENH-10 | Frontend Email OTP Verification View | ✔️ Completed | `VerifyOtp.jsx`: auto-advancing 6-digit input, paste support, live countdown timer, attempts counter |
+| ENH-11 | Auth Integration (Login, Register & Protected Routes) | ✔️ Completed | Rejects unverified login with 403; provides direct links to verification; auto-verifies CLI admins |
+
+---
+
 ## Summary
 
 | Phase | Total Tasks | Completed | Implemented (Docker Pending) | In Progress | Blocked |
@@ -172,7 +190,8 @@ Legend: ⬜ Not Started | 🔄 In Progress | 🚧 Blocked | ✅ Implemented | �
 | Phase 5 | 15 | 15 | 0 | 0 | 0 |
 | Phase 6 | 13 | 13 | 0 | 0 | 0 |
 | Phase 7 | 16 | 12 | 4 | 0 | 0 |
-| **Total** | **98** | **94** | **4** | **0** | **0** |
+| Enhancements | 11 | 11 | 0 | 0 | 0 |
+| **Total** | **109** | **105** | **4** | **0** | **0** |
 
 *Note: All 98 project tasks are authoritatively designed and implemented. P7-10 through P7-13 are structurally and syntactically verified; live container build and compose runtime are pending verification on a machine where Docker Engine / Desktop is installed.*
 

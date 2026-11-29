@@ -89,6 +89,7 @@ class PostResponse(BaseModel):
     like_count: int
     comment_count: int
     is_liked: bool
+    is_reported: bool = False
     created_at: datetime
     updated_at: datetime
 

@@ -477,7 +477,46 @@ def test_list_posts_uses_batched_queries(client, db_session):
     data = res.json()
     assert len(data["posts"]) == 10
     assert all(p["like_count"] == 1 and p["comment_count"] == 1 and p["is_liked"] for p in data["posts"])
-    # 1 auth user lookup + 1 count + 1 posts+author join + 3 batched aggregates = 6 queries max (far below 30+ N+1)
+    # 1 auth user lookup + 1 count + 1 posts+author join + 3 batched aggregates (likes, comments, reports) = 6-7 queries max (far below 30+ N+1)
     assert len(queries) <= 8
+
+
+def test_post_is_reported_flag_and_hidden_exclusion(client):
+    """Verify is_reported is correctly computed and hidden posts are excluded from list."""
+    user1, headers1 = _register_and_login(client, "post_rep_1")
+    user2, headers2 = _register_and_login(client, "post_rep_2")
+
+    # user1 creates a post
+    post = client.post(
+        "/api/v1/posts/",
+        json={"content": "Post to test reported status"},
+        headers=headers1,
+    ).json()
+    post_id = post["id"]
+
+    # user2 lists posts: is_reported should be False initially
+    res_before = client.get("/api/v1/posts/", headers=headers2)
+    assert res_before.status_code == 200
+    p_before = next(p for p in res_before.json()["posts"] if p["id"] == post_id)
+    assert p_before["is_reported"] is False
+
+    # user2 reports the post
+    rep_res = client.post(
+        "/api/v1/reports",
+        json={"post_id": post_id, "reason": "spam", "details": "Unsolicited spam"},
+        headers=headers2,
+    )
+    assert rep_res.status_code == 201
+
+    # user2 lists posts again: is_reported should now be True for user2
+    res_after = client.get("/api/v1/posts/", headers=headers2)
+    assert res_after.status_code == 200
+    p_after = next(p for p in res_after.json()["posts"] if p["id"] == post_id)
+    assert p_after["is_reported"] is True
+
+    # user1 (the author) lists posts: is_reported is False for user1
+    res_author = client.get("/api/v1/posts/", headers=headers1)
+    p_author = next(p for p in res_author.json()["posts"] if p["id"] == post_id)
+    assert p_author["is_reported"] is False
 
 

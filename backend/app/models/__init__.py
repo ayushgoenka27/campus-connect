@@ -12,6 +12,7 @@ from app.models.message import Message
 from app.models.notification import Notification
 from app.models.resource import Resource
 from app.models.event import Event, EventRSVP
+from app.models.email_otp import EmailVerificationOTP
 
 __all__ = [
     "Base",
@@ -29,4 +30,5 @@ __all__ = [
     "Resource",
     "Event",
     "EventRSVP",
+    "EmailVerificationOTP",
 ]

@@ -92,6 +92,7 @@ def create_admin_account(
             password_hash=password_hash,
             role="admin",
             is_active=True,
+            email_verified=True,
             token_version=1,
             created_at=datetime.utcnow(),
             updated_at=datetime.utcnow(),

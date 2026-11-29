@@ -20,15 +20,48 @@ class RegisterRequest(BaseModel):
     def normalize_and_validate_email(cls, v: str) -> str:
         if isinstance(v, str):
             v = v.strip().lower()
-            pattern = r"^[a-zA-Z0-9._%+-]+@thapar\.edu$"
-            if not re.match(pattern, v):
-                raise ValueError("Registration is restricted to official Thapar email addresses (@thapar.edu)")
+            from app.core.config import settings
+            allowed = [d.lower() for d in settings.allowed_email_domains] if settings.allowed_email_domains else ["thapar.edu"]
+            domain = v.split("@")[-1]
+            if domain not in allowed:
+                raise ValueError(f"Registration is restricted to official Thapar email addresses (@{', @'.join(allowed)})")
         return v
 
 
 class RegisterResponse(BaseModel):
     message: str
     user_id: int
+    email: str
+    verification_required: bool = True
+
+
+class VerifyOtpRequest(BaseModel):
+    email: EmailStr = Field(..., description="Registered email address")
+    otp: str = Field(..., min_length=6, max_length=6, pattern=r"^\d{6}$", description="6-digit verification code")
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_email(cls, v: str) -> str:
+        if isinstance(v, str):
+            return v.strip().lower()
+        return v
+
+
+class ResendOtpRequest(BaseModel):
+    email: EmailStr = Field(..., description="Registered email address")
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_email(cls, v: str) -> str:
+        if isinstance(v, str):
+            return v.strip().lower()
+        return v
+
+
+class OtpActionResponse(BaseModel):
+    message: str
+    cooldown_seconds: int = 60
+    email: Optional[str] = None
 
 
 class LoginRequest(BaseModel):

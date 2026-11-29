@@ -76,6 +76,14 @@ class User(Base):
         nullable=False,
     )
 
+    email_verified: Mapped[bool] = mapped_column(
+        Boolean,
+        default=True,
+        server_default="false",
+        nullable=False,
+        doc="True once the student verifies their institutional email address via OTP",
+    )
+
     token_version: Mapped[int] = mapped_column(
         Integer,
         default=1,

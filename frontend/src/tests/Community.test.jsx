@@ -231,4 +231,112 @@ describe("Community page", () => {
     expect(await screen.findByTestId("post-image-fallback")).toBeInTheDocument();
     expect(screen.getByText("Image unavailable")).toBeInTheDocument();
   });
+
+  it("allows a student to open the three-dot menu and report a peer's post", async () => {
+    api.get.mockResolvedValue({ data: { posts: samplePosts, total: 2 } });
+    api.post.mockResolvedValue({
+      data: {
+        id: 101,
+        target_type: "post",
+        target_id: 10,
+        reason: "spam",
+        status: "pending",
+      },
+    });
+
+    const user = userEvent.setup();
+    render(<Community />);
+
+    expect(await screen.findByText("Annual Hackathon starts Friday!")).toBeInTheDocument();
+
+    // Click the options menu on the first post (Priya's post)
+    const optionsButtons = screen.getAllByRole("button", { name: "Post options" });
+    expect(optionsButtons.length).toBe(2);
+    await user.click(optionsButtons[0]);
+
+    // Report Post option should be visible in dropdown
+    const reportOption = await screen.findByRole("menuitem", { name: /report post/i });
+    expect(reportOption).toBeInTheDocument();
+    await user.click(reportOption);
+
+    // Report Dialog opens
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByText("Reason for reporting")).toBeInTheDocument();
+
+    // Select 'harassment'
+    const harassmentRadio = screen.getByDisplayValue("harassment");
+    await user.click(harassmentRadio);
+
+    // Type additional details
+    const detailsInput = screen.getByLabelText(/additional details/i);
+    await user.type(detailsInput, "Spam link disguised as event");
+
+    // Submit report
+    const submitReportBtn = screen.getByRole("button", { name: /submit report/i });
+    await user.click(submitReportBtn);
+
+    await waitFor(() => {
+      expect(api.post).toHaveBeenCalledWith("/reports", {
+        post_id: 10,
+        reason: "harassment",
+        details: "Spam link disguised as event",
+      });
+    });
+
+    // Confirmation toast
+    expect(
+      await screen.findByText(/post has been reported for administrator review/i)
+    ).toBeInTheDocument();
+  });
+
+  it("shows already reported state when a post was previously reported", async () => {
+    const reportedPost = {
+      ...samplePosts[0],
+      is_reported: true,
+    };
+    api.get.mockResolvedValue({ data: { posts: [reportedPost], total: 1 } });
+
+    const user = userEvent.setup();
+    render(<Community />);
+
+    expect(await screen.findByText("Annual Hackathon starts Friday!")).toBeInTheDocument();
+
+    const optionsBtn = screen.getByRole("button", { name: "Post options" });
+    await user.click(optionsBtn);
+
+    const alreadyReportedItem = await screen.findByRole("menuitem", { name: /already reported/i });
+    expect(alreadyReportedItem).toBeDisabled();
+  });
+
+  it("shows confirmation dialog before deleting own post and removes it from feed", async () => {
+    api.get.mockResolvedValue({ data: { posts: samplePosts, total: 2 } });
+    api.delete.mockResolvedValue({ data: { message: "Post deleted successfully" } });
+
+    const user = userEvent.setup();
+    render(<Community />);
+
+    expect(await screen.findByText("Looking for study group in library")).toBeInTheDocument();
+
+    // Click Delete button on user's own post
+    const deleteBtn = screen.getByRole("button", { name: "Delete post" });
+    await user.click(deleteBtn);
+
+    // Confirmation dialog opens
+    expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+    expect(screen.getByText("Delete Post?")).toBeInTheDocument();
+
+    // Confirm deletion
+    const confirmBtn = screen.getByRole("button", { name: "Delete" });
+    await user.click(confirmBtn);
+
+    await waitFor(() => {
+      expect(api.delete).toHaveBeenCalledWith("/posts/11");
+    });
+
+    // Feed updates immediately without refresh
+    await waitFor(() => {
+      expect(screen.queryByText("Looking for study group in library")).not.toBeInTheDocument();
+    });
+    expect(screen.getByText("Post deleted")).toBeInTheDocument();
+  });
 });

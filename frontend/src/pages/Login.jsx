@@ -1,11 +1,12 @@
-import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
+import { ArrowRight, CheckCircle2, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import api from "../api/client";
 import { useAuth } from "../context/AuthContext";
 
 function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { login } = useAuth();
 
   const [email, setEmail] = useState("");
@@ -50,9 +51,11 @@ function Login() {
 
       navigate("/");
     } catch (err) {
+      const rawDetail = err.response?.data?.detail;
       const message =
-        err.response?.data?.detail ||
-        "Unable to sign in. Please check your credentials.";
+        typeof rawDetail === "string"
+          ? rawDetail
+          : (rawDetail?.message || "Unable to sign in. Please check your credentials.");
 
       setError(message);
     } finally {
@@ -144,9 +147,26 @@ function Login() {
               </p>
             </div>
 
+            {location.state?.message && !error && (
+              <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 flex items-center gap-2">
+                <CheckCircle2 size={18} className="text-emerald-600 shrink-0" />
+                <span>{location.state.message}</span>
+              </div>
+            )}
+
             {error && (
               <div className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
-                {error}
+                <p>{error}</p>
+                {error.toLowerCase().includes("verification") && (
+                  <div className="mt-2 pt-2 border-t border-red-200">
+                    <Link
+                      to={`/verify-otp?email=${encodeURIComponent(email.trim().toLowerCase())}`}
+                      className="font-semibold text-red-800 hover:underline inline-flex items-center gap-1"
+                    >
+                      Verify your email now &rarr;
+                    </Link>
+                  </div>
+                )}
               </div>
             )}
 

@@ -52,11 +52,13 @@ function Register() {
         username: form.username.trim(),
       });
 
-      navigate("/login");
+      navigate(`/verify-otp?email=${encodeURIComponent(normalizedEmail)}`);
     } catch (err) {
+      const rawDetail = err.response?.data?.detail;
       const message =
-        err.response?.data?.detail ||
-        "Unable to create your account.";
+        typeof rawDetail === "string"
+          ? rawDetail
+          : (rawDetail?.message || "Unable to create your account.");
 
       setError(message);
     } finally {
@@ -137,7 +139,17 @@ function Register() {
 
             {error && (
               <div className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
-                {error}
+                <p>{error}</p>
+                {error.toLowerCase().includes("verification") && (
+                  <div className="mt-2 pt-2 border-t border-red-200">
+                    <Link
+                      to={`/verify-otp?email=${encodeURIComponent(form.email.trim().toLowerCase())}`}
+                      className="font-semibold text-red-800 hover:underline inline-flex items-center gap-1"
+                    >
+                      Go to Verification Page &rarr;
+                    </Link>
+                  </div>
+                )}
               </div>
             )}
 

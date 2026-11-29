@@ -13,6 +13,8 @@ import {
   Search,
   Image as ImageIcon,
   ImageOff,
+  MoreVertical,
+  Flag,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import api from "../api/client";
@@ -502,11 +504,219 @@ function CommentSection({ postId, commentCount, currentUser, onError }) {
 }
 
 // ---------------------------------------------------------------------------
+// Report Modal & Delete Confirm Dialog (Community Post Actions)
+// ---------------------------------------------------------------------------
+
+const REPORT_REASONS = [
+  { value: "spam", label: "Spam", desc: "Commercial advertising, repetitive or nonsensical content" },
+  { value: "harassment", label: "Harassment or bullying", desc: "Targeting, insulting, or intimidating individuals" },
+  { value: "inappropriate", label: "Inappropriate content", desc: "Sexually suggestive, violent, or graphic material" },
+  { value: "hate_speech", label: "Hate speech", desc: "Attacking protected characteristics or identity groups" },
+  { value: "misinformation", label: "Misinformation", desc: "False campus information, fabricated notices or rumors" },
+  { value: "other", label: "Other", desc: "Issue not covered above" },
+];
+
+function ReportModal({ post, isOpen, onClose, onSuccess }) {
+  const [reason, setReason] = useState("spam");
+  const [details, setDetails] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState(null);
+
+  if (!isOpen) return null;
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setSubmitting(true);
+    setError(null);
+    try {
+      await api.post("/reports", {
+        post_id: post.id,
+        reason,
+        details: details.trim() || undefined,
+      });
+      onSuccess?.();
+      onClose();
+    } catch (err) {
+      const msg = err.response?.data?.detail || "Failed to submit report. Please try again.";
+      setError(msg);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="report-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-sm"
+    >
+      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200">
+        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+          <div className="flex items-center gap-2 text-red-600 font-bold text-base" id="report-modal-title">
+            <Flag size={18} />
+            <span>Report Post</span>
+          </div>
+          <button
+            onClick={onClose}
+            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition"
+            aria-label="Close dialog"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+          <p className="text-xs text-slate-500">
+            Reports are reviewed anonymously by campus administrators. Choose the reason that best describes the issue.
+          </p>
+
+          {error && (
+            <div className="flex items-center gap-2 rounded-xl bg-red-50 p-3 text-xs text-red-700 border border-red-200">
+              <AlertCircle size={15} className="shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              Reason for reporting
+            </label>
+            <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+              {REPORT_REASONS.map((r) => (
+                <label
+                  key={r.value}
+                  className={`flex items-start gap-2.5 p-2 rounded-xl border text-xs cursor-pointer transition ${
+                    reason === r.value
+                      ? "border-red-400 bg-red-50/50 text-slate-900"
+                      : "border-slate-200 hover:bg-slate-50 text-slate-700"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="report_reason"
+                    value={r.value}
+                    checked={reason === r.value}
+                    onChange={(e) => setReason(e.target.value)}
+                    className="mt-0.5 text-red-600 focus:ring-red-500"
+                  />
+                  <div>
+                    <span className="font-semibold block">{r.label}</span>
+                    <span className="text-[11px] text-slate-400">{r.desc}</span>
+                  </div>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="report-details" className="block text-xs font-semibold text-slate-700 mb-1">
+              Additional details <span className="text-slate-400 font-normal">(optional)</span>
+            </label>
+            <textarea
+              id="report-details"
+              value={details}
+              onChange={(e) => setDetails(e.target.value)}
+              placeholder="Provide any additional context for administrators..."
+              maxLength={500}
+              rows={3}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-400 transition"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={submitting}
+              className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-red-700 disabled:opacity-50 transition"
+            >
+              {submitting ? (
+                <>
+                  <Loader2 size={13} className="animate-spin" /> Submitting...
+                </>
+              ) : (
+                <>
+                  <Flag size={13} /> Submit Report
+                </>
+              )}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function DeleteConfirmDialog({ isOpen, onClose, onConfirm, deleting }) {
+  if (!isOpen) return null;
+
+  return (
+    <div
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="delete-dialog-title"
+      aria-describedby="delete-dialog-desc"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-sm"
+    >
+      <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl border border-slate-200">
+        <div className="flex items-center gap-3 mb-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-100 text-red-600">
+            <Trash2 size={20} />
+          </div>
+          <div>
+            <h3 id="delete-dialog-title" className="text-sm font-bold text-slate-900">
+              Delete Post?
+            </h3>
+            <p id="delete-dialog-desc" className="text-xs text-slate-500 mt-0.5">
+              This action cannot be undone. Your post and its comments will be permanently removed.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={deleting}
+            className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={deleting}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-red-700 disabled:opacity-50 transition"
+          >
+            {deleting ? (
+              <>
+                <Loader2 size={13} className="animate-spin" /> Deleting...
+              </>
+            ) : (
+              "Delete"
+            )}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Post Card (P3-11, P3-13)
 // ---------------------------------------------------------------------------
 
 function PostCard({ post, currentUser, onDelete, onUpdate, onToast }) {
   const isOwn = post.author.id === currentUser.id;
+  const isAdmin = currentUser.role === "admin";
   const [liked, setLiked] = useState(post.is_liked);
   const [likeCount, setLikeCount] = useState(post.like_count);
   const [liking, setLiking] = useState(false);
@@ -517,6 +727,25 @@ function PostCard({ post, currentUser, onDelete, onUpdate, onToast }) {
   const [editError, setEditError] = useState(null);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+
+  // Actions menu, report dialog & delete confirm
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [reportModalOpen, setReportModalOpen] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [hasReported, setHasReported] = useState(post.is_reported || false);
+  const menuRef = useRef(null);
+
+  // Close three-dot menu on outside click
+  useEffect(() => {
+    if (!menuOpen) return;
+    function handleClickOutside(e) {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setMenuOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [menuOpen]);
 
   const editUrlCheck = validateImageUrl(editImageUrl);
 
@@ -571,12 +800,12 @@ function PostCard({ post, currentUser, onDelete, onUpdate, onToast }) {
     }
   }
 
-  async function handleDelete() {
-    if (!window.confirm("Delete this post? This cannot be undone.")) return;
+  async function confirmDelete() {
     setDeleting(true);
     try {
       await api.delete(`/posts/${post.id}`);
       onDelete(post.id);
+      setDeleteModalOpen(false);
     } catch {
       onToast?.("Failed to delete post", "error");
       setDeleting(false);
@@ -606,34 +835,144 @@ function PostCard({ post, currentUser, onDelete, onUpdate, onToast }) {
           </div>
         </div>
 
-        {/* Own post actions */}
-        {isOwn && !editing && (
-          <div className="flex gap-1 shrink-0">
+        {/* Post Actions Menu & Direct Shortcuts */}
+        {!editing && (
+          <div className="flex items-center gap-1 shrink-0 relative" ref={menuRef}>
+            {/* Direct Edit / Delete buttons for post owner */}
+            {isOwn && (
+              <>
+                <button
+                  onClick={() => {
+                    setEditContent(post.content);
+                    setEditImageUrl(post.image_url || "");
+                    setEditError(null);
+                    setEditing(true);
+                  }}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"
+                  title="Edit post"
+                  aria-label="Edit post"
+                >
+                  <Pencil size={14} />
+                </button>
+                <button
+                  onClick={() => setDeleteModalOpen(true)}
+                  disabled={deleting}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 transition"
+                  title="Delete post"
+                  aria-label="Delete post"
+                >
+                  {deleting ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
+                </button>
+              </>
+            )}
+
+            {/* Admin Delete shortcut if not own post */}
+            {!isOwn && isAdmin && (
+              <button
+                onClick={() => setDeleteModalOpen(true)}
+                disabled={deleting}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 transition"
+                title="Admin: Delete post"
+                aria-label="Delete post"
+              >
+                {deleting ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
+              </button>
+            )}
+
+            {/* Three-dot menu button */}
             <button
-              onClick={() => {
-                setEditContent(post.content);
-                setEditImageUrl(post.image_url || "");
-                setEditError(null);
-                setEditing(true);
-              }}
+              onClick={() => setMenuOpen(!menuOpen)}
               className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"
-              title="Edit post"
-              aria-label="Edit post"
+              title="Post options"
+              aria-label="Post options"
+              aria-haspopup="true"
+              aria-expanded={menuOpen}
             >
-              <Pencil size={14} />
+              <MoreVertical size={15} />
             </button>
-            <button
-              onClick={handleDelete}
-              disabled={deleting}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 transition"
-              title="Delete post"
-              aria-label="Delete post"
-            >
-              {deleting ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
-            </button>
+
+            {/* Dropdown popup */}
+            {menuOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 top-full mt-1 w-44 rounded-xl border border-slate-200 bg-white shadow-xl py-1 z-30 animate-in fade-in zoom-in-95 duration-100"
+              >
+                {/* Report post (only for peer posts) */}
+                {!isOwn && (
+                  <button
+                    role="menuitem"
+                    disabled={hasReported}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      if (!hasReported) setReportModalOpen(true);
+                    }}
+                    className={`w-full flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-left transition ${
+                      hasReported
+                        ? "text-slate-400 cursor-not-allowed bg-slate-50"
+                        : "text-slate-700 hover:bg-red-50 hover:text-red-600"
+                    }`}
+                  >
+                    <Flag size={14} className={hasReported ? "text-slate-400" : "text-red-500"} />
+                    <span>{hasReported ? "Already reported" : "Report post"}</span>
+                  </button>
+                )}
+
+                {/* Edit own post */}
+                {isOwn && (
+                  <button
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setEditContent(post.content);
+                      setEditImageUrl(post.image_url || "");
+                      setEditError(null);
+                      setEditing(true);
+                    }}
+                    className="w-full flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition text-left"
+                  >
+                    <Pencil size={14} className="text-slate-500" />
+                    <span>Edit post</span>
+                  </button>
+                )}
+
+                {/* Delete option (own post or admin) */}
+                {(isOwn || isAdmin) && (
+                  <button
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setDeleteModalOpen(true);
+                    }}
+                    className="w-full flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 transition text-left"
+                  >
+                    <Trash2 size={14} className="text-red-500" />
+                    <span>{isOwn ? "Delete post" : "Admin: Delete post"}</span>
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         )}
       </div>
+
+      {/* Delete confirmation dialog */}
+      <DeleteConfirmDialog
+        isOpen={deleteModalOpen}
+        onClose={() => setDeleteModalOpen(false)}
+        onConfirm={confirmDelete}
+        deleting={deleting}
+      />
+
+      {/* Report dialog */}
+      <ReportModal
+        post={post}
+        isOpen={reportModalOpen}
+        onClose={() => setReportModalOpen(false)}
+        onSuccess={() => {
+          setHasReported(true);
+          onToast?.("Thank you. Post has been reported for administrator review.");
+        }}
+      />
 
       {/* Content / Edit mode */}
       {editing ? (

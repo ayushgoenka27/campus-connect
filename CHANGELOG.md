@@ -15,6 +15,46 @@ Format:
 
 ---
 
+## [2026-11-29] — Secure Email OTP Verification & Account Activation (FR-AUTH-1, SEC-EMAIL-OTP)
+
+### Added
+- `backend/app/models/email_otp.py` — SQLAlchemy model `EmailVerificationOTP` with HMAC-SHA256 hashed OTP storage, per-code attempt tracking (max 5), 60-second cooldown (`resend_available_at`), and rolling hourly rate limiter tracking.
+- `backend/app/core/otp.py` — Cryptographic 6-digit numeric OTP generation (`secrets.choice`), HMAC-SHA256 hashing using dedicated `EMAIL_OTP_SECRET` pepper, and constant-time comparison via `hmac.compare_digest` (Refinement 4).
+- `backend/app/services/email_service.py` — Transactional email delivery service: HTML/text multipart templates, SMTP dispatch over TLS via `anyio.to_thread.run_sync`, and development console simulation when `SMTP_HOST` is unconfigured (Refinement 3).
+- `backend/migrations/versions/fe099244ff1a_add_email_verification_and_otp_table.py` — Backward-compatible Alembic migration adding `users.email_verified` (with `server_default=sa.text('true')` preserving all 8 existing user accounts) and creating the `email_verification_otps` table.
+- `frontend/src/pages/VerifyOtp.jsx` — Public student email verification view: 6-digit auto-advancing input with paste and backspace handling, countdown timer for 60s resend cooldown, remaining attempts counter, and auto-redirect to `/login` upon success.
+- `backend/tests/test_email_verification.py` — Comprehensive unit test suite covering unverified account creation, login blocking (403), OTP verification, invalid code lockout (5 attempts), expired code rejection, 60s cooldown, hourly throttling (max 5/hr), and HMAC-SHA256 cryptographic security (9 tests, 100% pass).
+- `frontend/src/tests/VerifyOtp.test.jsx` — Vitest suite testing UI rendering, digit entry, paste events, verification dispatch, and error display (4 tests, 100% pass).
+
+### Changed
+- `backend/app/models/user.py` — Added `email_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)`.
+- `backend/app/core/config.py` — Added `auto_verify_email_on_register`, `email_otp_secret`, `smtp_host`, `smtp_port`, `smtp_username`, `smtp_password`, `smtp_from_email`, `smtp_from_name`, `smtp_use_tls`, `smtp_timeout_seconds`.
+- `backend/app/core/dependencies.py` — Updated `get_current_user` to reject unverified users with HTTP 403 Forbidden.
+- `backend/app/cli.py` — Updated administrator creation CLI command to automatically set `email_verified=True`.
+- `backend/app/api/auth.py`:
+  - `POST /register`: creates student with `email_verified=False`, generates and stores hashed 6-digit OTP, dispatches verification email, and rejects repeated registrations on existing unverified accounts with HTTP 409 Conflict without modifying credentials (Refinement 1).
+  - `POST /verify-otp`: verifies 6-digit code with timing-safe comparison, tracks failed attempts (max 5), consumes OTP, and activates user account.
+  - `POST /resend-otp`: generates new OTP, enforcing 60-second cooldown and rolling hourly limit (max 5/hr) (Refinement 2).
+  - `POST /login`: rejects unverified accounts with HTTP 403 Forbidden and clear detail prompting email verification.
+- `frontend/src/App.jsx` — Registered lazy-loaded `/verify-otp` route.
+- `frontend/src/pages/Register.jsx` — Navigates to `/verify-otp?email=...` upon registration and provides direct verification navigation on conflict.
+- `frontend/src/pages/Login.jsx` — Detects unverified account errors and presents direct "Verify your email now" action link.
+- `backend/.env.example` — Documented `EMAIL_OTP_SECRET` and SMTP configuration options.
+
+### Database Changes
+- Migration `fe099244ff1a` applied to PostgreSQL:
+  - Column `users.email_verified` (Boolean, default False; existing 8 accounts backfilled with True).
+  - Table `email_verification_otps` created with foreign key to `users.id` (ON DELETE CASCADE) and indexes on `user_id`, `expires_at`, and `is_consumed`.
+
+### Verification Status
+- **Backend pytest:** 9 targeted email verification tests passed in 0.59s; 8 test_api tests passed in 1.32s; 5 test_cli tests passed in 0.17s.
+- **Frontend Vitest:** 35/35 passed in 5.91s across 10 test files (100%).
+- **Frontend ESLint:** 0 errors, 0 warnings.
+- **Frontend Build:** Clean Vite production build (VerifyOtp chunk split at 9.76 kB).
+- **Database Integrity:** Zero accounts lost; 8 existing accounts confirmed active and verified.
+
+---
+
 ## [2026-11-15] — Phase 7 Containerization, Deployment & Handover Assets (P7-10 to P7-16)
 
 ### Added

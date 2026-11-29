@@ -20,6 +20,7 @@ import app.models.message
 import app.models.notification
 import app.models.resource
 import app.models.event
+import app.models.email_otp
 
 
 config = context.config
